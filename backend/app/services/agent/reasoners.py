@@ -1118,7 +1118,7 @@ def choose_reasoner(
     tools: AgentTools,
     *,
     llm_provider: str,
-    openai_api_key: str,
+    openai_api_key: str = "",
     openai_base_url: str = "",
     openai_model: str = "gpt-4o-mini",
     pollinations_api_key: str = "",

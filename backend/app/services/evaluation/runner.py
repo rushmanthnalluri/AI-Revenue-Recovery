@@ -113,7 +113,7 @@ from app.services.recovery.outcomes import (
     _resolve_failure_class,
 )
 from app.services.revenue.config import DEFAULT_CONFIG
-from app.services.revenue.statistics import wilson_interval
+from app.services.revenue.statistics import rate_confidence, wilson_interval
 from app.services.revenue.classify import FailureClass, classify_failure
 from app.simulator.cli import make_session
 from app.simulator.config import SCENARIOS, SimulatorConfig
