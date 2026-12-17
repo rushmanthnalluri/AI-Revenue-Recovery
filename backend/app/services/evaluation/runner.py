@@ -756,9 +756,8 @@ class EvaluationRunner:
 
         This is explicitly harness evidence, not production learning data:
         the simulator world and its measured outcome generator never feed
-        real_test decisioning. Counts come from durable observations so the
-        matrix uses the same action/outcome definitions as the live evidence
-        service.
+        real_test decisioning. Count each intervention once, even when it is
+        still awaiting a webhook. Only observed outcomes can verify a result.
         """
         observations = list(
             db.scalars(
@@ -767,7 +766,15 @@ class EvaluationRunner:
                 .order_by(RecoveryOutcomeObservation.observed_at, RecoveryOutcomeObservation.id)
             )
         )
-        opportunity_ids = {row.opportunity_id for row in observations}
+        # One action can have an UNKNOWN observation followed by resolution.
+        # The ordered query makes the last observation authoritative here.
+        latest = {row.action_id: row.observed_status for row in observations}
+        actions = list(db.scalars(
+            sa.select(RecoveryAction)
+            .where(RecoveryAction.environment == "research")
+            .where(RecoveryAction.status.in_(EvaluationRunner._EXECUTED_STATES))
+        ))
+        opportunity_ids = {row.opportunity_id for row in actions}
         opportunities = {
             row.id: row
             for row in db.scalars(
@@ -781,14 +788,15 @@ class EvaluationRunner:
         } if payment_ids else {}
 
         counts: dict[tuple[ActionType, str], dict[str, int]] = {}
-        for row in observations:
+        for row in actions:
             opportunity = opportunities.get(row.opportunity_id)
             payment = payments.get(opportunity.payment_id) if opportunity and opportunity.payment_id else None
             failure_class, _ = _resolve_failure_class(payment, opportunity, DEFAULT_CONFIG)
             key = (row.action_type, failure_class.value)
             cell = counts.setdefault(key, {"executed": 0, "recovered": 0, "failed": 0, "unknown": 0})
             cell["executed"] += 1
-            cell[row.observed_status.value.lower()] += 1
+            status = latest.get(row.id)
+            cell[status.value.lower() if status is not None else "unknown"] += 1
 
         cells: list[dict[str, Any]] = []
         for (action_type, failure_class), cell in sorted(counts.items(), key=lambda item: (item[0][0].value, item[0][1])):
@@ -808,7 +816,7 @@ class EvaluationRunner:
         return {
             "provenance": "measured_in_harness",
             "environment": "research",
-            "definition": "durable action outcome observations; UNKNOWN excluded from verified denominator",
+            "definition": "latest research observation per intervention; missing outcomes count as UNKNOWN and are excluded from the verified denominator",
             "min_cell": MIN_CELL,
             "cells": cells,
         }
