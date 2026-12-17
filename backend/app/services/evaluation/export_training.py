@@ -25,7 +25,7 @@ import argparse
 import csv
 import random
 import sys
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -58,7 +58,6 @@ _SCALE_CYCLE = (
 
 
 def _base_end() -> datetime:
-    from datetime import datetime, timezone
 
     return datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -223,7 +222,6 @@ def _negative_rows(
     sim_start: str,
     sim_end: str,
 ) -> list[dict]:
-    from datetime import datetime, timezone
 
     start = datetime.fromisoformat(sim_start).astimezone(timezone.utc)
     end = datetime.fromisoformat(sim_end).astimezone(timezone.utc)
